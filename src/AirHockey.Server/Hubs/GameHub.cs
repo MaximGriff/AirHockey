@@ -16,17 +16,61 @@ public class GameHub : Hub
 
     public async Task<RoomInfo> CreateRoom(string roomName, GameMode mode, string nickname)
     {
-        var room = _roomManager.CreateRoom(roomName, mode);
+        var room = _roomManager.CreateRoom(roomName, mode, Context.ConnectionId, nickname);
 
-        // Пока просто возвращаем информацию о комнате
-        // Логику добавления игрока добавим позже
+        if (room is null)
+            return null;
 
-        await Clients.Caller.SendAsync("RoomCreated", room);
+        // Добавляем соединение в группу SignalR (по Id комнаты)
+        await Groups.AddToGroupAsync(Context.ConnectionId, room.Id);
+
+        await Clients.Caller.SendAsync("RoomUpdated", room);
+
+        //await Clients.Caller.SendAsync("RoomCreated", room);
         return room;
+    }
+
+    public async Task<RoomInfo?> JoinRoom(string roomId, string nickname)
+    {
+        var room = _roomManager.JoinRoom(roomId, Context.ConnectionId, nickname);
+
+        if (room is null)
+            return null;
+
+        await Groups.AddToGroupAsync(Context.ConnectionId, room.Id);
+
+        // Сообщаем всем в комнате, что состав изменился
+        await Clients.Group(room.Id).SendAsync("RoomUpdated", room);
+        return room;
+
     }
 
     public Task<List<RoomInfo>> GetRooms()
     {
         return Task.FromResult(_roomManager.GetAvailableRooms().ToList());
+    }
+
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        var room = _roomManager.GetRoomByConnection(Context.ConnectionId);
+
+        if (room is not null)
+        {
+            _roomManager.LeaveRoom(Context.ConnectionId);
+
+            // Если комната ещё существует — уведомляем оставшихся
+            var updated = _roomManager.GetRoom(room.Id);
+
+            if (updated is not null)
+            {
+                await Clients.Group(room.Id).SendAsync("RoomUpdated", updated.ToRoomInfo());
+            }
+            else
+            {
+                await Clients.Group(room.Id).SendAsync("RoomClosed", room.Id)
+            }
+        }
+
+        await base.OnDisconnectedAsync(exception);
     }
 }
