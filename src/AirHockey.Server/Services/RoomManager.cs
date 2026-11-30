@@ -1,4 +1,5 @@
 ﻿using AirHockey.Shared.Enums;
+using AirHockey.Shared.Game;
 using AirHockey.Shared.Models;
 using System.Collections.Concurrent;
 
@@ -123,6 +124,10 @@ public class RoomManager
         public string Name { get; set; } = string.Empty;
         public GameMode Mode { get; set; }
         public bool IsStarted { get; set; }
+
+
+        public GameState? GameState { get; set; }
+
         public List<PlayerInfo> Players { get; set; } = new();
 
         public RoomInfo ToRoomInfo() => new()
@@ -134,5 +139,32 @@ public class RoomManager
             MaxPlayers = 2,
             IsStarted = IsStarted
         };
+
+        public void InitializeGameState()
+        {
+            GameState = new GameState
+            {
+                RoomId = Id,
+                IsRunning = false,
+                ScoreLeft = 0,
+                ScoreRight = 0,
+
+                LeftPaddle = new PaddleState
+                {
+                    Side = 0,
+                    Position = new Vector2Dto(-6f, 0f),
+                    Velocity = new Vector2Dto()
+                },
+
+                RightPaddle = new PaddleState
+                {
+                    Side = 1,
+                    Position = new Vector2Dto(6f, 0f),
+                    Velocity = new Vector2Dto()
+                },
+                TimeStamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            };
+
+        }
     }
 }
