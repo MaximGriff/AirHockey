@@ -47,7 +47,10 @@ public class RoomManager
         return room.ToRoomInfo();
     }
 
-
+    public  IReadOnlyList<Room> GetStartedRooms()
+    {
+        return _rooms.Values.Where(r => r.IsStarted && r.GameState is not null).ToList();
+    }
 
     //public IReadOnlyList<RoomInfo> GetAvailableRooms()
     //{
@@ -96,6 +99,8 @@ public class RoomManager
 
         return true;
     }
+
+
 
     public IReadOnlyList<RoomInfo> GetAvailableRooms()
     {

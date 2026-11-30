@@ -14,7 +14,7 @@ namespace AirHockey.Shared.Game
         public PaddleState RightPaddle { get; set; } = new() { Side = 1 };
         public PuckState Puck { get; set; } = new();
 
-        public long TimeStamp { get; set; } // Для интерполяции на клиенте
+        public long Timestamp { get; set; } // Для интерполяции на клиенте
 
     }
 }
