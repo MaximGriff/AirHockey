@@ -9,7 +9,7 @@ public class RoomManager
 {
     private readonly ConcurrentDictionary<string, Room> _rooms = new();
 
-    public RoomInfo? CreateRoom(string name, GameMode mode, 
+    public RoomInfo? CreateRoom(string name, GameMode mode,
         string connectionId, string nickname)
     {
         var room = new Room
@@ -166,5 +166,36 @@ public class RoomManager
             };
 
         }
+    }
+
+    public bool StartGame(string roomId, string connectionId)
+    {
+        if (!_rooms.TryGetValue(roomId, out var room))
+        {
+            return false;
+        }
+
+        //Проверяем, что игрок находится в этой комнате
+        if (!room.Players.Any(p => p.ConnectionId == connectionId))
+        {
+            return false;
+        }
+        
+        // В режиме PvP нужно 2 живых игрока
+        if (room.Mode == GameMode.PlayerVsPlayer && room.Players.Count(p => !p.IsBot) < 2)
+        {
+            return false;
+        }
+
+        if (room.IsStarted)
+        {
+            return false;
+        }
+
+        room.IsStarted = true;
+        room.InitializeGameState();
+        room.GameState!.IsRunning = true;
+
+        return true;
     }
 }

@@ -73,4 +73,24 @@ public class GameHub : Hub
 
         await base.OnDisconnectedAsync(exception);
     }
+
+    public async Task<bool> StartGame(string roomId)
+    {
+        var success = _roomManager.StartGame(roomId, Context.ConnectionId);
+
+        if (!success)
+        {
+            return false;
+        }
+
+        var room = _roomManager.GetRoom(roomId);
+        if (room?.GameState is null)
+        {
+            return false;
+        }
+
+        //Сообщаем всем в комнате, что игра началась 
+        await Clients.Group(roomId).SendAsync("GameStarted", room.GameState);
+        return true;
+    }
 }
