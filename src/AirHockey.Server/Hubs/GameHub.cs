@@ -67,7 +67,7 @@ public class GameHub : Hub
             }
             else
             {
-                await Clients.Group(room.Id).SendAsync("RoomClosed", room.Id)
+                await Clients.Group(room.Id).SendAsync("RoomClosed", room.Id);
             }
         }
 
