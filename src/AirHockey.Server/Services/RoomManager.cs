@@ -167,7 +167,7 @@ public class RoomManager
                     Position = new Vector2Dto(6f, 0f),
                     Velocity = new Vector2Dto()
                 },
-                TimeStamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
             };
 
         }
