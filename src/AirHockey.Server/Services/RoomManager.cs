@@ -130,7 +130,8 @@ public class RoomManager
         public GameMode Mode { get; set; }
         public bool IsStarted { get; set; }
 
-
+        // Последний ввод от каждого игрока (ключ — ConnectionId)
+        public Dictionary<string, PlayerInput> LastInputs { get; set; } = new();
         public GameState? GameState { get; set; }
 
         public List<PlayerInfo> Players { get; set; } = new();
@@ -169,8 +170,13 @@ public class RoomManager
                 },
                 Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
             };
-
         }
+
+        public void SetInput(string connectionId, PlayerInput input)
+        {
+            LastInputs[connectionId] = input;
+        }
+
     }
 
     public bool StartGame(string roomId, string connectionId)

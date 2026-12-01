@@ -93,4 +93,16 @@ public class GameHub : Hub
         await Clients.Group(roomId).SendAsync("GameStarted", room.GameState);
         return true;
     }
+
+    public Task SendInput(PlayerInput input)
+    {
+        var room = _roomManager.GetRoomByConnection(Context.ConnectionId);
+        if (room is null || !room.IsStarted || room.GameState is null)
+            return Task.CompletedTask;
+
+        // Сохраняем ввод
+        room.SetInput(Context.ConnectionId, input);
+
+        return Task.CompletedTask;
+    }
 }
