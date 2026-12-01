@@ -1,5 +1,6 @@
 ﻿using AirHockey.Server.Services;
 using AirHockey.Shared.Enums;
+using AirHockey.Shared.Game;
 using AirHockey.Shared.Models;
 using Microsoft.AspNetCore.SignalR;
 
@@ -93,4 +94,20 @@ public class GameHub : Hub
         await Clients.Group(roomId).SendAsync("GameStarted", room.GameState);
         return true;
     }
+
+    public Task UpdatePaddle(string roomId, Vector2Dto position, Vector2Dto velocity)
+    {
+        var room = _roomManager.GetRoom(roomId);
+        if (room?.GameState is null) return Task.CompletedTask;
+
+        var player = room.Players.FirstOrDefault(p => p.ConnectionId == Context.ConnectionId);
+        if (player is null) return Task.CompletedTask;
+
+        var paddle = player.Side == 0 ? room.GameState.LeftPaddle : room.GameState.RightPaddle;
+        paddle.Position = position;
+        paddle.Velocity = velocity;
+
+        return Task.CompletedTask;
+    }
+
 }

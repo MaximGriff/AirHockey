@@ -1,0 +1,62 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="AirHockey.Client.Mobile.MainPage"
+             BackgroundColor="#0D1117"
+             Shell.NavBarIsVisible="False">
+    <Grid RowDefinitions="Auto, Auto, *, Auto" Padding="20" RowSpacing="16">
+
+        <!-- Заголовок -->
+        <VerticalStackLayout Grid.Row="0" Spacing="4" Margin="0,10,0,0">
+            <Label Text="NEON AIR HOCKEY" 
+                   FontSize="28" FontAttributes="Bold" 
+                   TextColor="#00F5D4" HorizontalOptions="Center"/>
+            <Label Text="Выберите комнату или создайте свою" 
+                   FontSize="14" TextColor="#8B949E" HorizontalOptions="Center"/>
+        </VerticalStackLayout>
+
+        <!-- Поле никнейма -->
+        <Border Grid.Row="1" StrokeShape="RoundRectangle 12" 
+                Stroke="#30363D" BackgroundColor="#161B22" Padding="12,4">
+            <Entry x:Name="NicknameEntry" Placeholder="Ваш никнейм..." 
+                   PlaceholderColor="#8B949E" TextColor="White" FontSize="16"/>
+        </Border>
+
+        <!-- Список активных комнат -->
+        <RefreshView Grid.Row="2" x:Name="RoomsRefreshView" Refreshing="OnRefreshRooms">
+            <CollectionView x:Name="RoomsCollection" SelectionMode="None">
+                <CollectionView.EmptyView>
+                    <Label Text="Нет доступных комнат. Создайте первую!" 
+                           TextColor="#8B949E" HorizontalOptions="Center" VerticalOptions="Center"/>
+                </CollectionView.EmptyView>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate>
+                        <Border Margin="0,6" Padding="16" StrokeShape="RoundRectangle 14"
+                                Stroke="#30363D" BackgroundColor="#161B22">
+                            <Grid ColumnDefinitions="*, Auto">
+                                <VerticalStackLayout Spacing="4">
+                                    <Label Text="{Binding Name}" FontSize="18" FontAttributes="Bold" TextColor="White"/>
+                                    <Label Text="{Binding Mode}" FontSize="12" TextColor="#00F5D4"/>
+                                </VerticalStackLayout>
+                                <Button Grid.Column="1" Text="Войти" 
+                                        BackgroundColor="#238636" TextColor="White"
+                                        CornerRadius="10" Clicked="OnJoinClicked" CommandParameter="{Binding Id}"/>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </RefreshView>
+
+        <!-- Кнопки создания игры -->
+        <Grid Grid.Row="3" ColumnDefinitions="*, *" ColumnSpacing="12">
+            <Button Grid.Column="0" Text="Против Бота" 
+                    BackgroundColor="#7B2CBF" TextColor="White" FontAttributes="Bold"
+                    HeightRequest="50" CornerRadius="14" Clicked="OnCreateBotGameClicked"/>
+            <Button Grid.Column="1" Text="Создать PvP" 
+                    BackgroundColor="#00F5D4" TextColor="#0D1117" FontAttributes="Bold"
+                    HeightRequest="50" CornerRadius="14" Clicked="OnCreatePvpGameClicked"/>
+        </Grid>
+    </Grid>
+</ContentPage>
+

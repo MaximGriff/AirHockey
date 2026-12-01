@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="AirHockey.Client.Mobile/AirHockey.Client.Mobile.csproj" Id="efd5b6fd-2ae8-4fec-ae9d-f513aae03ce5" />
     <Project Path="src/AirHockey.Server/AirHockey.Server.csproj" />
     <Project Path="src/AirHockey.Shared/AirHockey.Shared.csproj" />
   </Folder>
