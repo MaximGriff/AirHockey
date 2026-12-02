@@ -9,6 +9,7 @@ builder.WebHost.UseUrls("http://0.0.0.0:5050"); // слушаем на всех 
 
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<RoomManager>();
+builder.Services.AddHostedService<GameLoopService>();
 
 var app = builder.Build();
 

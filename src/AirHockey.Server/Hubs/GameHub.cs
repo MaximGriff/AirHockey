@@ -34,17 +34,24 @@ public class GameHub : Hub
     public async Task<RoomInfo?> JoinRoom(string roomId, string nickname)
     {
         var room = _roomManager.JoinRoom(roomId, Context.ConnectionId, nickname);
-
-        if (room is null)
-            return null;
+        if (room is null) return null;
 
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Id);
-
-        // Сообщаем всем в комнате, что состав изменился
         await Clients.Group(room.Id).SendAsync("RoomUpdated", room);
-        return room;
 
+        // Если зашел 2-й игрок — сразу запускаем игру для обоих
+        if (room.PlayersCount == 2 && _roomManager.StartGame(room.Id, Context.ConnectionId))
+        {
+            var fullRoom = _roomManager.GetRoom(room.Id);
+            if (fullRoom?.GameState != null)
+            {
+                await Clients.Group(room.Id).SendAsync("GameStarted", fullRoom.GameState);
+            }
+        }
+
+        return room;
     }
+
 
     public Task<List<RoomInfo>> GetRooms()
     {
