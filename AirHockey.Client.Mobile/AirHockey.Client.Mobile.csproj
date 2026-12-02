@@ -75,4 +75,10 @@
 	  <ProjectReference Include="..\src\AirHockey.Shared\AirHockey.Shared.csproj" />
 	</ItemGroup>
 
+	<ItemGroup>
+	  <MauiXaml Update="GamePage.xaml">
+	    <Generator>MSBuild:Compile</Generator>
+	  </MauiXaml>
+	</ItemGroup>
+
 </Project>

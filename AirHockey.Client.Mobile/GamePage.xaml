@@ -1,0 +1,17 @@
+<ContentPage x:Class="AirHockey.Client.Mobile.GamePage"
+             xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             Title="GamePage"
+             BackgroundColor="#0D1117"
+             Shell.NavBarIsVisible="False">
+        <Grid>
+            <GraphicsView x:Name="GameCanvas"
+                      StartInteraction="OnTouch"
+                      DragInteraction="OnTouch"/>
+
+            <Button Text="✕" Clicked="OnExitClicked"
+                HorizontalOptions="End" VerticalOptions="Start"
+                Margin="16" WidthRequest="42" HeightRequest="42"
+                CornerRadius="21" BackgroundColor="#21262D" TextColor="White"/>
+        </Grid>
+    </ContentPage>
