@@ -51,6 +51,9 @@ public class GameLoopService : BackgroundService
                     // 4. Отскок от стен
                     HandleWallCollisions(state);
 
+                    // 5. Столкновения с битами
+                    HandlePaddleCollisions(state);
+
                     // Обновляем timestamp и рассылаем
                     state.Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
@@ -167,4 +170,46 @@ public class GameLoopService : BackgroundService
             state.Puck.Velocity.X = -state.Puck.Velocity.X * GameConstants.WallRestitution;
         }
     }
+    private void HandlePaddleCollisions(GameState state)
+    {
+        CheckPaddleCollision(state, state.LeftPaddle);
+        CheckPaddleCollision(state, state.RightPaddle);
+    }
+
+    private void CheckPaddleCollision(GameState state, PaddleState paddle)
+    {
+        float dx = state.Puck.Position.X - paddle.Position.X;
+        float dy = state.Puck.Position.Y - paddle.Position.Y;
+        float distance = MathF.Sqrt(dx * dx + dy * dy);
+        float minDist = GameConstants.PaddleRadius + GameConstants.PuckRadius;
+
+        if (distance < minDist && distance > 0.001f)
+        {
+            // Нормаль столкновения
+            float nx = dx / distance;
+            float ny = dy / distance;
+
+            // Выталкиваем шайбу из биты
+            float overlap = minDist - distance;
+            state.Puck.Position.X += nx * overlap;
+            state.Puck.Position.Y += ny * overlap;
+
+            // Относительная скорость
+            float relVelX = state.Puck.Velocity.X; // бита пока считается статичной для простоты
+            float relVelY = state.Puck.Velocity.Y;
+
+            float velAlongNormal = relVelX * nx + relVelY * ny;
+
+            // Если шайба уже отлетает — не обрабатываем
+            if (velAlongNormal > 0) return;
+
+            // Отскок
+            float restitution = GameConstants.PaddleRestitution;
+            float impulse = -(1f + restitution) * velAlongNormal;
+
+            state.Puck.Velocity.X += impulse * nx;
+            state.Puck.Velocity.Y += impulse * ny;
+        }
+    }
+
 }
