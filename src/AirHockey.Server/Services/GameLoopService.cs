@@ -1,4 +1,5 @@
 ﻿using AirHockey.Server.Hubs;
+using AirHockey.Shared.Game;
 using Microsoft.AspNetCore.SignalR;
 using static AirHockey.Server.Services.RoomManager;
 
@@ -24,22 +25,10 @@ public class GameLoopService : BackgroundService
     {
         _logger.LogInformation("GameLoopService started");
 
-        const float TableHalfWidth = 8f;      // от -8 до +8 по X
-        const float TableHalfHeight = 4.5f;   // от -4.5 до +4.5 по Y
-
-        const float PaddleSpeed = 14f;
-        const float DeltaTime = 0.033f;
-
-        // Границы для бит (каждая бита только на своей половине)
-        const float LeftPaddleMaxX = -1.2f;
-        const float RightPaddleMinX = 1.2f;
-
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                // Пока просто проходим по всем комнатам
-                // Позже здесь будет физика
                 var rooms = _roomManager.GetStartedRooms();
 
                 foreach (var room in rooms)
@@ -48,74 +37,25 @@ public class GameLoopService : BackgroundService
                         continue;
 
                     var state = room.GameState;
+                    float dt = GameConstants.DeltaTime;
 
-                    // === 1. Применяем ввод живых игроков ===
-                    foreach (var player in room.Players.Where(p => !p.IsBot))
-                    {
-                        if (!room.LastInputs.TryGetValue(player.ConnectionId, out var input))
-                            continue;
+                    // 1. Двигаем биты игроков
+                    MovePaddles(room, state, dt);
 
-                        var paddle = player.Side == 0 ? state.LeftPaddle : state.RightPaddle;
+                    // 2. Двигаем бота
+                    MoveBot(room, state, dt);
 
-                        // Ограничиваем целевую позицию границами стола и своей половиной
-                        float targetX = input.TargetX;
-                        float targetY = Math.Clamp(input.TargetY, -TableHalfHeight, TableHalfHeight);
+                    // 3. Двигаем шайбу
+                    MovePuck(state, dt);
 
-                        if (player.Side == 0) // левая бита
-                        {
-                            targetX = Math.Clamp(targetX, -TableHalfWidth, LeftPaddleMaxX);
-                        }
-                        else // правая бита
-                        {
-                            targetX = Math.Clamp(targetX, RightPaddleMinX, TableHalfWidth);
-                        }
+                    // 4. Отскок от стен
+                    HandleWallCollisions(state);
 
-                        // Плавное движение к целевой точке
-                        float dx = targetX - paddle.Position.X;
-                        float dy = targetY - paddle.Position.Y;
+                    // Обновляем timestamp и рассылаем
+                    state.Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
-                        float moveX = Math.Clamp(dx, -PaddleSpeed * DeltaTime, PaddleSpeed * DeltaTime);
-                        float moveY = Math.Clamp(dy, -PaddleSpeed * DeltaTime, PaddleSpeed * DeltaTime);
-
-                        paddle.Position.X += moveX;
-                        paddle.Position.Y += moveY;
-                    }
-
-                    // === 2. Простой бот ===
-                    var bot = room.Players.FirstOrDefault(p => p.IsBot);
-                    if (bot is not null)
-                    {
-                        var botPaddle = bot.Side == 0 ? state.LeftPaddle : state.RightPaddle;
-
-                        // Бот пытается быть на одной линии с шайбой, но остаётся на своей половине
-                        float targetX = state.Puck.Position.X;
-                        float targetY = state.Puck.Position.Y;
-
-                        targetY = Math.Clamp(targetY, -TableHalfHeight, TableHalfHeight);
-
-                        if (bot.Side == 0)
-                            targetX = Math.Clamp(targetX, -TableHalfWidth, LeftPaddleMaxX);
-                        else
-                            targetX = Math.Clamp(targetX, RightPaddleMinX, TableHalfWidth);
-
-                        float dx = targetX - botPaddle.Position.X;
-                        float dy = targetY - botPaddle.Position.Y;
-
-                        // Бот чуть медленнее игрока
-                        float botSpeed = PaddleSpeed * 0.65f;
-                        float moveX = Math.Clamp(dx, -botSpeed * DeltaTime, botSpeed * DeltaTime);
-                        float moveY = Math.Clamp(dy, -botSpeed * DeltaTime, botSpeed * DeltaTime);
-
-                        botPaddle.Position.X += moveX;
-                        botPaddle.Position.Y += moveY;
-                    }
-
-                    // Обновляем timestamp
-                    room.GameState.Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-
-                    // Рассылаем состояние всем в комнате
                     await _hubContext.Clients.Group(room.Id)
-                        .SendAsync("GameStateUpdate", room.GameState, stoppingToken);
+                        .SendAsync("GameStateUpdate", state, stoppingToken);
                 }
             }
             catch (Exception ex)
@@ -123,8 +63,108 @@ public class GameLoopService : BackgroundService
                 _logger.LogError(ex, "Error in game loop");
             }
 
-            // Тик \~30 раз в секунду
             await Task.Delay(33, stoppingToken);
+        }
+    }
+
+    private void MovePaddles(RoomManager.Room room, GameState state, float dt)
+    {
+        foreach (var player in room.Players.Where(p => !p.IsBot))
+        {
+            if (!room.LastInputs.TryGetValue(player.ConnectionId, out var input))
+                continue;
+
+            var paddle = player.Side == 0 ? state.LeftPaddle : state.RightPaddle;
+
+            float targetX = input.TargetX;
+            float targetY = Math.Clamp(input.TargetY, -GameConstants.TableHalfHeight, GameConstants.TableHalfHeight);
+
+            if (player.Side == 0)
+                targetX = Math.Clamp(targetX, -GameConstants.TableHalfWidth, GameConstants.LeftPaddleMaxX);
+            else
+                targetX = Math.Clamp(targetX, GameConstants.RightPaddleMinX, GameConstants.TableHalfWidth);
+
+            float dx = targetX - paddle.Position.X;
+            float dy = targetY - paddle.Position.Y;
+
+            paddle.Position.X += Math.Clamp(dx, -GameConstants.PaddleSpeed * dt, GameConstants.PaddleSpeed * dt);
+            paddle.Position.Y += Math.Clamp(dy, -GameConstants.PaddleSpeed * dt, GameConstants.PaddleSpeed * dt);
+        }
+    }
+
+    private void MoveBot(RoomManager.Room room, GameState state, float dt)
+    {
+        var bot = room.Players.FirstOrDefault(p => p.IsBot);
+        if (bot is null) return;
+
+        var botPaddle = bot.Side == 0 ? state.LeftPaddle : state.RightPaddle;
+        float speed = GameConstants.PaddleSpeed * GameConstants.BotSpeedMultiplier;
+
+        float targetX = state.Puck.Position.X;
+        float targetY = state.Puck.Position.Y;
+
+        targetY = Math.Clamp(targetY, -GameConstants.TableHalfHeight, GameConstants.TableHalfHeight);
+
+        if (bot.Side == 0)
+            targetX = Math.Clamp(targetX, -GameConstants.TableHalfWidth, GameConstants.LeftPaddleMaxX);
+        else
+            targetX = Math.Clamp(targetX, GameConstants.RightPaddleMinX, GameConstants.TableHalfWidth);
+
+        float dx = targetX - botPaddle.Position.X;
+        float dy = targetY - botPaddle.Position.Y;
+
+        botPaddle.Position.X += Math.Clamp(dx, -speed * dt, speed * dt);
+        botPaddle.Position.Y += Math.Clamp(dy, -speed * dt, speed * dt);
+    }
+
+    private void MovePuck(GameState state, float dt)
+    {
+        // Применяем скорость
+        state.Puck.Position.X += state.Puck.Velocity.X * dt;
+        state.Puck.Position.Y += state.Puck.Velocity.Y * dt;
+
+        // Небольшое трение
+        state.Puck.Velocity.X *= GameConstants.Friction;
+        state.Puck.Velocity.Y *= GameConstants.Friction;
+
+        // Ограничение максимальной скорости
+        float speed = MathF.Sqrt(state.Puck.Velocity.X * state.Puck.Velocity.X + state.Puck.Velocity.Y * state.Puck.Velocity.Y);
+        if (speed > GameConstants.PuckMaxSpeed)
+        {
+            float scale = GameConstants.PuckMaxSpeed / speed;
+            state.Puck.Velocity.X *= scale;
+            state.Puck.Velocity.Y *= scale;
+        }
+    }
+
+    private void HandleWallCollisions(GameState state)
+    {
+        float hw = GameConstants.TableHalfWidth;
+        float hh = GameConstants.TableHalfHeight;
+        float r = GameConstants.PuckRadius;
+
+        // Верхняя и нижняя стены
+        if (state.Puck.Position.Y + r > hh)
+        {
+            state.Puck.Position.Y = hh - r;
+            state.Puck.Velocity.Y = -state.Puck.Velocity.Y * GameConstants.WallRestitution;
+        }
+        else if (state.Puck.Position.Y - r < -hh)
+        {
+            state.Puck.Position.Y = -hh + r;
+            state.Puck.Velocity.Y = -state.Puck.Velocity.Y * GameConstants.WallRestitution;
+        }
+
+        // Боковые стены (пока просто отскок, голы добавим потом)
+        if (state.Puck.Position.X + r > hw)
+        {
+            state.Puck.Position.X = hw - r;
+            state.Puck.Velocity.X = -state.Puck.Velocity.X * GameConstants.WallRestitution;
+        }
+        else if (state.Puck.Position.X - r < -hw)
+        {
+            state.Puck.Position.X = -hw + r;
+            state.Puck.Velocity.X = -state.Puck.Velocity.X * GameConstants.WallRestitution;
         }
     }
 }

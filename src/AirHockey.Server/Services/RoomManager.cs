@@ -133,7 +133,7 @@ public class RoomManager
         // Последний ввод от каждого игрока (ключ — ConnectionId)
         public Dictionary<string, PlayerInput> LastInputs { get; set; } = new();
         public GameState? GameState { get; set; }
-
+        public PuckState? Puck { get; set; }
         public List<PlayerInfo> Players { get; set; } = new();
 
         public RoomInfo ToRoomInfo() => new()
@@ -169,6 +169,15 @@ public class RoomManager
                     Velocity = new Vector2Dto()
                 },
                 Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            };
+
+            Puck = new PuckState
+            {
+                Position = new Vector2Dto(0f, 0f),
+                Velocity = new Vector2Dto(
+                    (Random.Shared.NextSingle() > 0.5f ? 1f : -1f) * 4.5f,  // стартовая скорость по X
+                    (Random.Shared.NextSingle() - 0.5f) * 3f                 // небольшая скорость по Y
+                )
             };
         }
 
