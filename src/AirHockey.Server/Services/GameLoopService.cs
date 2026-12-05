@@ -10,15 +10,21 @@ public class GameLoopService : BackgroundService
     private readonly RoomManager _roomManager;
     private readonly IHubContext<GameHub> _hubContext;
     private readonly ILogger<GameLoopService> _logger;
+    private readonly IServiceProvider _serviceProvider;
+    private readonly MatchService _matchService;
 
     public GameLoopService(
         RoomManager roomManager,
         IHubContext<GameHub> hubContext,
-        ILogger<GameLoopService> logger)
+        ILogger<GameLoopService> logger,
+        MatchService matchService,
+        IServiceProvider serviceProvider)
     {
         _roomManager = roomManager;
         _hubContext = hubContext;
         _logger = logger;
+        _matchService = matchService;
+        _serviceProvider = serviceProvider;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -60,12 +66,18 @@ public class GameLoopService : BackgroundService
                         state.IsRunning = false;
                         room.IsStarted = false;
 
+                        using var scope = _serviceProvider.CreateScope();
+                        var matchService = scope.ServiceProvider.GetRequiredService<MatchService>();
+                        await matchService.SaveMatchAsync(room);
+
                         await _hubContext.Clients.Group(room.Id)
                             .SendAsync("GameOver", state, stoppingToken);
                     }
 
                     // Обновляем timestamp и рассылаем
                     state.Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+                    _logger.LogInformation("Sending GameState to room {RoomId}. Puck X={X}", room.Id, state.Puck.Position.X);
 
                     await _hubContext.Clients.Group(room.Id)
                         .SendAsync("GameStateUpdate", state, stoppingToken);

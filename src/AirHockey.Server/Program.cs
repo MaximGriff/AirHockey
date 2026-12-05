@@ -10,6 +10,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite("Data Source=airhockey.db"));
 
+builder.Services.AddScoped<MatchService>();
+
 builder.WebHost.UseUrls("http://0.0.0.0:5050");
 
 // Настройки
