@@ -1,8 +1,14 @@
+using AirHockey.Server.Data;
 using AirHockey.Server.Hubs;
 using AirHockey.Server.Services;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlite("Data Source=airhockey.db"));
 
 builder.WebHost.UseUrls("http://0.0.0.0:5050");
 
@@ -26,6 +32,13 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+// Создаём базу при запуске 
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    db.Database.EnsureCreated();
+}
 
 app.UseCors();
 
