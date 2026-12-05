@@ -146,7 +146,7 @@ public class GameLoopService : BackgroundService
         float hh = GameConstants.TableHalfHeight;
         float r = GameConstants.PuckRadius;
 
-        // Верхняя и нижняя стены
+        // Верхняя и нижняя стены — обычный отскок
         if (state.Puck.Position.Y + r > hh)
         {
             state.Puck.Position.Y = hh - r;
@@ -158,17 +158,28 @@ public class GameLoopService : BackgroundService
             state.Puck.Velocity.Y = -state.Puck.Velocity.Y * GameConstants.WallRestitution;
         }
 
-        // Боковые стены (пока просто отскок, голы добавим потом)
+        // Левая и правая стороны — проверка голов
         if (state.Puck.Position.X + r > hw)
         {
-            state.Puck.Position.X = hw - r;
-            state.Puck.Velocity.X = -state.Puck.Velocity.X * GameConstants.WallRestitution;
+            // Гол в правые ворота → очко левому игроку
+            state.ScoreLeft++;
+            ResetPuck(state, direction: -1);
         }
         else if (state.Puck.Position.X - r < -hw)
         {
-            state.Puck.Position.X = -hw + r;
-            state.Puck.Velocity.X = -state.Puck.Velocity.X * GameConstants.WallRestitution;
+            // Гол в левые ворота → очко правому игроку
+            state.ScoreRight++;
+            ResetPuck(state, direction: 1);
         }
+    }
+
+    private void ResetPuck(GameState state, int direction)
+    {
+        state.Puck.Position = new Vector2Dto(0f, 0f);
+        state.Puck.Velocity = new Vector2Dto(
+            direction * 4.5f,
+            (Random.Shared.NextSingle() - 0.5f) * 3f
+        );
     }
     private void HandlePaddleCollisions(GameState state)
     {
