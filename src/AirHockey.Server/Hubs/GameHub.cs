@@ -1,4 +1,5 @@
-﻿using AirHockey.Server.Services;
+﻿using AirHockey.Server.Data.Entities;
+using AirHockey.Server.Services;
 using AirHockey.Shared.Enums;
 using AirHockey.Shared.Models;
 using Microsoft.AspNetCore.SignalR;
@@ -8,10 +9,11 @@ namespace AirHockey.Server.Hubs;
 public class GameHub : Hub
 {
     private readonly RoomManager _roomManager;
-
-    public GameHub(RoomManager roomManager)
+    private readonly MatchService _matchService;
+    public GameHub(RoomManager roomManager, MatchService matchService)
     {
         _roomManager = roomManager;
+        _matchService = matchService;
     }
 
     public async Task<RoomInfo> CreateRoom(string roomName, GameMode mode, string nickname)
@@ -105,4 +107,22 @@ public class GameHub : Hub
 
         return Task.CompletedTask;
     }
+    // Получить последние матчи
+    public async Task<List<MatchEntity>> GetMatchHistory(int count = 20)
+    {
+        return await _matchService.GetRecentMatchesAsync(count);
+    }
+
+    // Получить статистику игрока
+    public async Task<PlayerStatsEntity?> GetPlayerStats(string nickname)
+    {
+        return await _matchService.GetPlayerStatsAsync(nickname);
+    }
+
+    // Получить топ игроков
+    public async Task<List<PlayerStatsEntity>> GetLeaderboard(int count = 10)
+    {
+        return await _matchService.GetLeaderboardAsync(count);
+    }
+
 }

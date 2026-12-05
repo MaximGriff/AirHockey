@@ -73,4 +73,27 @@ public class MatchService
         if (isWinner) stats.Wins++;
         else stats.Losses++;
     }
+
+    public async Task<List<MatchEntity>> GetRecentMatchesAsync(int count = 20)
+    {
+        return await _db.Matches
+            .OrderByDescending(m => m.PlayedAt)
+            .Take(count)
+            .ToListAsync();
+    }
+
+    public async Task<PlayerStatsEntity?> GetPlayerStatsAsync(string nickname)
+    {
+        return await _db.PlayerStats
+            .FirstOrDefaultAsync(x => x.Nickname == nickname);
+    }
+
+    public async Task<List<PlayerStatsEntity>> GetLeaderboardAsync(int count = 10)
+    {
+        return await _db.PlayerStats
+            .OrderByDescending(x => x.Wins)
+            .ThenByDescending(x => x.GoalsScored)
+            .Take(count)
+            .ToListAsync();
+    }
 }
