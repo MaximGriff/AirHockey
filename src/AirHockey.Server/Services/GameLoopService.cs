@@ -54,6 +54,16 @@ public class GameLoopService : BackgroundService
                     // 5. Столкновения с битами
                     HandlePaddleCollisions(state);
 
+                    // 6. Проверка окончания игры
+                    if (state.ScoreLeft >= GameConstants.ScoreToWin || state.ScoreRight >= GameConstants.ScoreToWin)
+                    {
+                        state.IsRunning = false;
+                        room.IsStarted = false;
+
+                        await _hubContext.Clients.Group(room.Id)
+                            .SendAsync("GameOver", state, stoppingToken);
+                    }
+
                     // Обновляем timestamp и рассылаем
                     state.Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 

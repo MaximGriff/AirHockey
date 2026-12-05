@@ -187,6 +187,16 @@ public class RoomManager
         }
 
     }
+    public void ResetRoom(string roomId)
+    {
+        if (_rooms.TryGetValue(roomId, out var room))
+        {
+            room.IsStarted = false;
+            room.GameState = null;
+            room.LastInputs.Clear();
+        }
+    }
+
 
     public bool StartGame(string roomId, string connectionId)
     {
