@@ -11,6 +11,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite("Data Source=airhockey.db"));
 
 builder.Services.AddScoped<MatchService>();
+builder.Services.AddHostedService<UdpDiscoveryService>();
 
 builder.WebHost.UseUrls("http://0.0.0.0:5050");
 
