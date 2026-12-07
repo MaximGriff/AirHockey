@@ -1,4 +1,6 @@
-﻿using Microsoft.AspNetCore.SignalR.Client;
+﻿using AirHockey.Shared.Enums;
+using AirHockey.Shared.Models;
+using Microsoft.AspNetCore.SignalR.Client;
 
 namespace AirHockey.Client.Mobile.Services;
 
@@ -35,4 +37,16 @@ public class SignalRService
     }
 
     protected virtual void RegisterHandlers() { }
+
+    public async Task<List<RoomInfo>> GetRoomsAsync() =>
+        _hubConnection is null ? new() : await _hubConnection.InvokeAsync<List<RoomInfo>>("GetRooms");
+
+    public async Task<RoomInfo?> CreateRoomAsync(string name, GameMode mode, string nickname) =>
+        _hubConnection is null ? null : await _hubConnection.InvokeAsync<RoomInfo?>("CreateRoom", name, mode, nickname);
+
+    public async Task<RoomInfo?> JoinRoomAsync(string roomId, string nickname) =>
+        _hubConnection is null ? null : await _hubConnection.InvokeAsync<RoomInfo?>("JoinRoom", roomId, nickname);
+
+    public async Task<bool> StartGameAsync(string roomId) =>
+        _hubConnection is not null && await _hubConnection.InvokeAsync<bool>("StartGame", roomId);
 }
