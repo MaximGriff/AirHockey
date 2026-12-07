@@ -24,16 +24,44 @@ public partial class GamePage : ContentPage
         _signalR.OnGameStateUpdated += OnStateReceived;
     }
 
+    private bool _matchEnded;
+
     private void OnStateReceived(GameState state)
     {
-        if (state.RoomId != _roomId) return;
+        if (state.RoomId != _roomId || _matchEnded) return;
 
-        MainThread.BeginInvokeOnMainThread(() =>
+        MainThread.BeginInvokeOnMainThread(async () =>
         {
+            if (_drawable.State != null)
+            {
+                // Сохраняем локальную позицию своей биты, чтобы не было рывков
+                var myLocalPos = _drawable.MySide == 0
+                    ? _drawable.State.LeftPaddle.Position
+                    : _drawable.State.RightPaddle.Position;
+
+                if (_drawable.MySide == 0) state.LeftPaddle.Position = myLocalPos;
+                else state.RightPaddle.Position = myLocalPos;
+            }
+
             _drawable.State = state;
             GameCanvas.Invalidate();
+
+            // Проверка окончания игры (7 очков)
+            if (state.IsFinished)
+            {
+                _matchEnded = true;
+                _signalR.OnGameStateUpdated -= OnStateReceived;
+
+                bool isWin = state.WinnerSide == _drawable.MySide;
+                string title = isWin ? "ПОБЕДА!" : "ПОРАЖЕНИЕ";
+                string msg = $"Счет матча: {state.ScoreLeft} : {state.ScoreRight}";
+
+                await DisplayAlert(title, msg, "В лобби");
+                await Navigation.PopModalAsync();
+            }
         });
     }
+
 
     private DateTime _lastSendTime = DateTime.MinValue;
 
