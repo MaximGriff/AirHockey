@@ -9,7 +9,17 @@ public partial class MainPage : ContentPage
     private string? _currentRoomId;
     private int _mySide;
 
-    public MainPage() => InitializeComponent();
+    public MainPage()
+    {
+        InitializeComponent();
+
+        _signalR.OnRoomUpdated += room => MainThread.BeginInvokeOnMainThread(async () =>
+        {
+            await LoadRoomsAsync();
+            if (_currentRoomId == room.Id && _mySide == 0 && room.PlayersCount == 2 && !room.IsStarted)
+                await _signalR.StartGameAsync(room.Id);
+        });
+    }
 
     protected override async void OnAppearing()
     {

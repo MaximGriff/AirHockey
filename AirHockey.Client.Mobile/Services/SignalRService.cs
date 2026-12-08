@@ -10,6 +10,8 @@ public class SignalRService
     private readonly UdpServerDiscoveryService _discovery = new();
     public string ServerUrl { get; private set; } = string.Empty;
 
+
+
     public async Task ConnectAsync(string? manualIp = null)
     {
         if (_hubConnection is { State: HubConnectionState.Connected })
@@ -36,7 +38,15 @@ public class SignalRService
         await _hubConnection.StartAsync();
     }
 
-    protected virtual void RegisterHandlers() { }
+    public event Action<RoomInfo>? OnRoomUpdated;
+    public event Action<string>? OnRoomClosed;
+
+    protected virtual void RegisterHandlers()
+    {
+        _hubConnection?.On<RoomInfo>("RoomUpdated", room => OnRoomUpdated?.Invoke(room));
+        _hubConnection?.On<string>("RoomClosed", roomId => OnRoomClosed?.Invoke(roomId));
+    }
+
 
     public async Task<List<RoomInfo>> GetRoomsAsync() =>
         _hubConnection is null ? new() : await _hubConnection.InvokeAsync<List<RoomInfo>>("GetRooms");
