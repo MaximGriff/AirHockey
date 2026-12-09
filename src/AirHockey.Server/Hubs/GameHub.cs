@@ -90,6 +90,7 @@ public class GameHub : Hub
         {
             return false;
         }
+        await Groups.AddToGroupAsync(Context.ConnectionId, room.Id);
 
         //Сообщаем всем в комнате, что игра началась 
         await Clients.Group(roomId).SendAsync("GameStarted", room.GameState);

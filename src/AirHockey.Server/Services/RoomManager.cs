@@ -169,16 +169,17 @@ public class RoomManager
                     Velocity = new Vector2Dto()
                 },
                 Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-            };
-
-            Puck = new PuckState
-            {
-                Position = new Vector2Dto(0f, 0f),
-                Velocity = new Vector2Dto(
+                Puck = new PuckState
+                {
+                    Position = new Vector2Dto(0f, 0f),
+                    Velocity = new Vector2Dto(
                     (Random.Shared.NextSingle() > 0.5f ? 1f : -1f) * 4.5f,  // стартовая скорость по X
                     (Random.Shared.NextSingle() - 0.5f) * 3f                 // небольшая скорость по Y
                 )
+                }
             };
+
+            
         }
 
         public void SetInput(string connectionId, PlayerInput input)

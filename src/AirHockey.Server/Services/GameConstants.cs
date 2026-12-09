@@ -11,15 +11,15 @@ public static class GameConstants
     public const float PuckRadius = 0.35f;
 
     // Границы для бит
-    public const float LeftPaddleMaxX = -1.3f;
-    public const float RightPaddleMinX = 1.3f;
+    public const float LeftPaddleMaxX = -0.3f;
+    public const float RightPaddleMinX = 0.3f;
 
     // Физика
     public const float PaddleSpeed = 14f;
     public const float BotSpeedMultiplier = 0.65f;
     public const float PuckMaxSpeed = 18f;
     public const float WallRestitution = 0.95f;      // отскок от стен
-    public const float PaddleRestitution = 1.05f;    // бита немного ускоряет шайбу
+    public const float PaddleRestitution = 1.2f;    // бита немного ускоряет шайбу
     public const float Friction = 0.998f;            // небольшое трение
 
     // Игра
