@@ -68,4 +68,19 @@ public class AirHockeyDrawable : IDrawable
         canvas.StrokeSize = 2;
         canvas.DrawCircle(screenX, screenY, r * 0.65f);
     }
+
+    public (float TargetX, float TargetY) ScreenToServer(float touchX, float touchY)
+    {
+        float sign = MySide == 0 ? -1f : 1f;
+        float targetY = ((touchX - CenterX) / Scale) * sign;
+        float targetX = ((touchY - CenterY) / Scale) * sign;
+
+        targetY = Math.Clamp(targetY, -TableHalfHeight + PaddleRadius, TableHalfHeight - PaddleRadius);
+        targetX = MySide == 0
+            ? Math.Clamp(targetX, -TableHalfWidth + PaddleRadius, LeftPaddleMaxX)
+            : Math.Clamp(targetX, RightPaddleMinX, TableHalfWidth - PaddleRadius);
+
+        return (targetX, targetY);
+    }
+
 }
