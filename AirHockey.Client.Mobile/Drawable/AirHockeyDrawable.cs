@@ -41,5 +41,31 @@ public class AirHockeyDrawable : IDrawable
         canvas.StrokeSize = 2;
         canvas.DrawLine(left, CenterY, left + boardW, CenterY);
         canvas.DrawCircle(CenterX, CenterY, 1.5f * Scale);
+
+        canvas.StrokeColor = Color.FromArgb("#FF006E");
+        canvas.StrokeSize = 6;
+        canvas.DrawLine(left + 12, top, left + boardW - 12, top);
+        canvas.StrokeColor = Color.FromArgb("#00BBF9");
+        canvas.DrawLine(left + 12, top + boardH, left + boardW - 12, top + boardH);
+
+        if (State is null) return;
+
+        DrawEntity(canvas, State.LeftPaddle.Position, PaddleRadius, MySide == 0 ? "#00BBF9" : "#FF006E");
+        DrawEntity(canvas, State.RightPaddle.Position, PaddleRadius, MySide == 1 ? "#00BBF9" : "#FF006E");
+        DrawEntity(canvas, State.Puck.Position, PuckRadius, "#00F5D4");
+    }
+
+    private void DrawEntity(ICanvas canvas, Vector2Dto pos, float radius, string colorHex)
+    {
+        float sign = MySide == 0 ? -1f : 1f;
+        float screenX = CenterX + (pos.Y * sign) * Scale;
+        float screenY = CenterY + (pos.X * sign) * Scale;
+        float r = radius * Scale;
+
+        canvas.FillColor = Color.FromArgb(colorHex);
+        canvas.FillCircle(screenX, screenY, r);
+        canvas.StrokeColor = Colors.White;
+        canvas.StrokeSize = 2;
+        canvas.DrawCircle(screenX, screenY, r * 0.65f);
     }
 }
