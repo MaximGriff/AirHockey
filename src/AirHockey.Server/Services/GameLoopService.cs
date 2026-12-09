@@ -7,23 +7,20 @@ namespace AirHockey.Server.Services;
 
 public class GameLoopService : BackgroundService
 {
+    private readonly ILogger<GameLoopService> _logger;
     private readonly RoomManager _roomManager;
     private readonly IHubContext<GameHub> _hubContext;
-    private readonly ILogger<GameLoopService> _logger;
-    private readonly IServiceProvider _serviceProvider;
-    private readonly MatchService _matchService;
+    private readonly IServiceProvider _serviceProvider;   // ← вот это нужно
 
     public GameLoopService(
+        ILogger<GameLoopService> logger,
         RoomManager roomManager,
         IHubContext<GameHub> hubContext,
-        ILogger<GameLoopService> logger,
-        MatchService matchService,
         IServiceProvider serviceProvider)
     {
+        _logger = logger;
         _roomManager = roomManager;
         _hubContext = hubContext;
-        _logger = logger;
-        _matchService = matchService;
         _serviceProvider = serviceProvider;
     }
 
@@ -39,6 +36,11 @@ public class GameLoopService : BackgroundService
 
                 foreach (var room in rooms)
                 {
+                    _logger.LogInformation("Обрабатываем комнату {RoomId}, IsStarted={IsStarted}, IsRunning={IsRunning}",
+        room.Id, room.IsStarted, room.GameState?.IsRunning);
+
+                    if (room.GameState is null || !room.GameState.IsRunning)
+                        continue;
                     if (room.GameState is null || !room.GameState.IsRunning)
                         continue;
 
@@ -66,21 +68,29 @@ public class GameLoopService : BackgroundService
                         state.IsRunning = false;
                         room.IsStarted = false;
 
-                        using var scope = _serviceProvider.CreateScope();
-                        var matchService = scope.ServiceProvider.GetRequiredService<MatchService>();
-                        await matchService.SaveMatchAsync(room);
+                        // Создаём scope и сохраняем матч
+                        try
+                        {
+                            using var scope = _serviceProvider.CreateScope();
+                            var matchService = scope.ServiceProvider.GetRequiredService<MatchService>();
+                            await matchService.SaveMatchAsync(room);
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogError(ex, "Failed to save match");
+                        }
 
                         await _hubContext.Clients.Group(room.Id)
                             .SendAsync("GameOver", state, stoppingToken);
                     }
+                    else
+                    {
+                        // === ВОТ ЭТОГО НЕ ХВАТАЛО ===
+                        state.Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
-                    // Обновляем timestamp и рассылаем
-                    state.Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-
-                    _logger.LogInformation("Sending GameState to room {RoomId}. Puck X={X}", room.Id, state.Puck.Position.X);
-
-                    await _hubContext.Clients.Group(room.Id)
-                        .SendAsync("GameStateUpdate", state, stoppingToken);
+                        await _hubContext.Clients.Group(room.Id)
+                            .SendAsync("GameStateUpdate", state, stoppingToken);
+                    }
                 }
             }
             catch (Exception ex)
@@ -144,6 +154,8 @@ public class GameLoopService : BackgroundService
 
     private void MovePuck(GameState state, float dt)
     {
+        _logger.LogInformation("Puck Vel: ({VX:F2}, {VY:F2})", state.Puck.Velocity.X, state.Puck.Velocity.Y);
+
         // Применяем скорость
         state.Puck.Position.X += state.Puck.Velocity.X * dt;
         state.Puck.Position.Y += state.Puck.Velocity.Y * dt;
