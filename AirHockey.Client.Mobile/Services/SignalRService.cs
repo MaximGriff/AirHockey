@@ -43,6 +43,7 @@ public class SignalRService
     public event Action<string>? OnRoomClosed;
     public event Action<GameState>? OnGameStarted;
     public event Action<GameState>? OnGameStateUpdated;
+    public event Action<GameState>? OnGameOver;
 
     protected virtual void RegisterHandlers()
     {
@@ -50,6 +51,7 @@ public class SignalRService
         _hubConnection?.On<string>("RoomClosed", roomId => OnRoomClosed?.Invoke(roomId));
         _hubConnection?.On<GameState>("GameStarted", state => OnGameStarted?.Invoke(state));
         _hubConnection?.On<GameState>("GameStateUpdate", state => OnGameStateUpdated?.Invoke(state));
+        _hubConnection?.On<GameState>("GameOver", state => OnGameOver?.Invoke(state));
     }
 
     public async Task SendInputAsync(float targetX, float targetY)

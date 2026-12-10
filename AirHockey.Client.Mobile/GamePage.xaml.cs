@@ -10,6 +10,7 @@ public partial class GamePage : ContentPage
     private readonly string _roomId;
     private readonly AirHockeyDrawable _drawable = new();
     private DateTime _lastSendTime = DateTime.MinValue;
+    private bool _isClosing;
 
     public GamePage(SignalRService signalR, string roomId, int mySide, GameState initialState)
     {
@@ -22,6 +23,7 @@ public partial class GamePage : ContentPage
         GameCanvas.Drawable = _drawable;
 
         _signalR.OnGameStateUpdated += OnStateUpdated;
+        _signalR.OnGameOver += OnGameOver;
     }
 
     private void OnStateUpdated(GameState state)
@@ -54,4 +56,23 @@ public partial class GamePage : ContentPage
         _signalR.OnGameStateUpdated -= OnStateUpdated;
         await Navigation.PopModalAsync();
     }
+
+    private void OnGameOver(GameState finalState)
+    {
+        if (finalState.RoomId != _roomId || _isClosing) return;
+        _isClosing = true;
+
+        MainThread.BeginInvokeOnMainThread(async () =>
+        {
+            _signalR.OnGameStateUpdated -= OnStateUpdated;
+            _signalR.OnGameOver -= OnGameOver;
+            bool isWin = (_drawable.MySide == 0 && finalState.ScoreLeft > finalState.ScoreRight) ||
+                         (_drawable.MySide == 1 && finalState.ScoreRight > finalState.ScoreLeft);
+
+            await DisplayAlert(isWin ? "ПОБЕДА!" : "ПОРАЖЕНИЕ",
+                $"Финальный счет: {finalState.ScoreLeft} : {finalState.ScoreRight}", "В лобби");
+            await Navigation.PopModalAsync();
+        });
+    }
+
 }
