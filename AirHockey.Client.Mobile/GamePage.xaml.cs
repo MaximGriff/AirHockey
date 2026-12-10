@@ -1,17 +1,57 @@
 using AirHockey.Client.Mobile.Drawable;
+using AirHockey.Client.Mobile.Services;
+using AirHockey.Shared.Game;
 
 namespace AirHockey.Client.Mobile;
 
 public partial class GamePage : ContentPage
 {
+    private readonly SignalRService _signalR;
+    private readonly string _roomId;
     private readonly AirHockeyDrawable _drawable = new();
+    private DateTime _lastSendTime = DateTime.MinValue;
 
-    public GamePage()
+    public GamePage(SignalRService signalR, string roomId, int mySide, GameState initialState)
     {
         InitializeComponent();
+        _signalR = signalR;
+        _roomId = roomId;
+
+        _drawable.MySide = mySide;
+        _drawable.State = initialState;
         GameCanvas.Drawable = _drawable;
+
+        _signalR.OnGameStateUpdated += OnStateUpdated;
     }
 
-    private void OnTouch(object? sender, TouchEventArgs e) { }
-    private async void OnExitClicked(object sender, EventArgs e) => await Navigation.PopModalAsync();
+    private void OnStateUpdated(GameState state)
+    {
+        if (state.RoomId != _roomId) return;
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            _drawable.State = state;
+            GameCanvas.Invalidate();
+        });
+    }
+
+    private async void OnTouch(object? sender, TouchEventArgs e)
+    {
+        if (e.Touches.Length == 0 || _drawable.Scale <= 0) return;
+
+        var touch = e.Touches[0];
+        var (targetX, targetY) = _drawable.ScreenToServer(touch.X, touch.Y);
+
+        var now = DateTime.UtcNow;
+        if ((now - _lastSendTime).TotalMilliseconds >= 33)
+        {
+            _lastSendTime = now;
+            await _signalR.SendInputAsync(targetX, targetY);
+        }
+    }
+
+    private async void OnExitClicked(object sender, EventArgs e)
+    {
+        _signalR.OnGameStateUpdated -= OnStateUpdated;
+        await Navigation.PopModalAsync();
+    }
 }

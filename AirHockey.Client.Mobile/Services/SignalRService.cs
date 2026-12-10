@@ -1,4 +1,5 @@
 ﻿using AirHockey.Shared.Enums;
+using AirHockey.Shared.Game;
 using AirHockey.Shared.Models;
 using Microsoft.AspNetCore.SignalR.Client;
 
@@ -40,13 +41,25 @@ public class SignalRService
 
     public event Action<RoomInfo>? OnRoomUpdated;
     public event Action<string>? OnRoomClosed;
+    public event Action<GameState>? OnGameStarted;
+    public event Action<GameState>? OnGameStateUpdated;
 
     protected virtual void RegisterHandlers()
     {
         _hubConnection?.On<RoomInfo>("RoomUpdated", room => OnRoomUpdated?.Invoke(room));
         _hubConnection?.On<string>("RoomClosed", roomId => OnRoomClosed?.Invoke(roomId));
+        _hubConnection?.On<GameState>("GameStarted", state => OnGameStarted?.Invoke(state));
+        _hubConnection?.On<GameState>("GameStateUpdate", state => OnGameStateUpdated?.Invoke(state));
     }
 
+    public async Task SendInputAsync(float targetX, float targetY)
+    {
+        if (_hubConnection is { State: HubConnectionState.Connected })
+        {
+            var input = new PlayerInput { TargetX = targetX, TargetY = targetY };
+            await _hubConnection.SendAsync("SendInput", input);
+        }
+    }
 
     public async Task<List<RoomInfo>> GetRoomsAsync() =>
         _hubConnection is null ? new() : await _hubConnection.InvokeAsync<List<RoomInfo>>("GetRooms");

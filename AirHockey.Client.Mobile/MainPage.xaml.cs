@@ -8,6 +8,7 @@ public partial class MainPage : ContentPage
     private readonly SignalRService _signalR = new();
     private string? _currentRoomId;
     private int _mySide;
+    private bool _isGameOpen;
 
     public MainPage()
     {
@@ -19,13 +20,25 @@ public partial class MainPage : ContentPage
             if (_currentRoomId == room.Id && _mySide == 0 && room.PlayersCount == 2 && !room.IsStarted)
                 await _signalR.StartGameAsync(room.Id);
         });
+
+        _signalR.OnGameStarted += state => MainThread.BeginInvokeOnMainThread(async () =>
+        {
+            if (!_isGameOpen && _currentRoomId == state.RoomId)
+            {
+                _isGameOpen = true;
+                await Navigation.PushModalAsync(new GamePage(_signalR, state.RoomId, _mySide, state));
+            }
+        });
     }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        _isGameOpen = false;
+        _currentRoomId = null;
         await ConnectAndLoadAsync();
     }
+
 
     private async Task ConnectAndLoadAsync()
     {
