@@ -50,6 +50,14 @@ public class AirHockeyDrawable : IDrawable
 
         if (State is null) return;
 
+        int myScore = MySide == 0 ? State.ScoreLeft : State.ScoreRight;
+        int enemyScore = MySide == 0 ? State.ScoreRight : State.ScoreLeft;
+
+        canvas.FontColor = Color.FromArgb("#30363D");
+        canvas.FontSize = 48;
+        canvas.DrawString(enemyScore.ToString(), CenterX - 30, CenterY - boardH * 0.25f - 30, 60, 60, HorizontalAlignment.Center, VerticalAlignment.Center);
+        canvas.DrawString(myScore.ToString(), CenterX - 30, CenterY + boardH * 0.25f - 30, 60, 60, HorizontalAlignment.Center, VerticalAlignment.Center);
+
         DrawEntity(canvas, State.LeftPaddle.Position, PaddleRadius, MySide == 0 ? "#00BBF9" : "#FF006E");
         DrawEntity(canvas, State.RightPaddle.Position, PaddleRadius, MySide == 1 ? "#00BBF9" : "#FF006E");
         DrawEntity(canvas, State.Puck.Position, PuckRadius, "#00F5D4");
