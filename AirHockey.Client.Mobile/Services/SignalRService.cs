@@ -74,4 +74,29 @@ public class SignalRService
 
     public async Task<bool> StartGameAsync(string roomId) =>
         _hubConnection is not null && await _hubConnection.InvokeAsync<bool>("StartGame", roomId);
+    public async Task<List<PlayerStatsDto>> GetLeaderboardAsync(int count = 10) =>
+        _hubConnection is null ? new() : await _hubConnection.InvokeAsync<List<PlayerStatsDto>>("GetLeaderboard", count);
+
+    public async Task<List<MatchHistoryDto>> GetMatchHistoryAsync(int count = 20) =>
+        _hubConnection is null ? new() : await _hubConnection.InvokeAsync<List<MatchHistoryDto>>("GetMatchHistory", count);
 }
+
+public class PlayerStatsDto
+{
+    public string Nickname { get; set; } = string.Empty;
+    public int GamesPlayed { get; set; }
+    public int Wins { get; set; }
+    public int Losses { get; set; }
+    public int GoalsScored { get; set; }
+}
+
+public class MatchHistoryDto
+{
+    public string Mode { get; set; } = string.Empty;
+    public string Player1Nickname { get; set; } = string.Empty;
+    public string Player2Nickname { get; set; } = string.Empty;
+    public int Score1 { get; set; }
+    public int Score2 { get; set; }
+    public string WinnerNickname { get; set; } = string.Empty;
+}
+

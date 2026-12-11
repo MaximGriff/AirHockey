@@ -11,6 +11,7 @@ public partial class GamePage : ContentPage
     private readonly AirHockeyDrawable _drawable = new();
     private DateTime _lastSendTime = DateTime.MinValue;
     private bool _isClosing;
+    private int _lastTotalScore;
 
     public GamePage(SignalRService signalR, string roomId, int mySide, GameState initialState)
     {
@@ -31,10 +32,18 @@ public partial class GamePage : ContentPage
         if (state.RoomId != _roomId) return;
         MainThread.BeginInvokeOnMainThread(() =>
         {
+            int totalScore = state.ScoreLeft + state.ScoreRight;
+            if (totalScore > _lastTotalScore)
+            {
+                _lastTotalScore = totalScore;
+                try { HapticFeedback.Default.Perform(HapticFeedbackType.LongPress); } catch { }
+            }
+
             _drawable.State = state;
             GameCanvas.Invalidate();
         });
     }
+
 
     private async void OnTouch(object? sender, TouchEventArgs e)
     {
