@@ -60,7 +60,7 @@ public partial class MainPage : ContentPage
         RoomsRefreshView.IsRefreshing = false;
     }
 
-    private void OnStatsClicked(object sender, EventArgs e) { }
+    private async void OnStatsClicked(object sender, EventArgs e) => await Navigation.PushModalAsync(new StatsPage(_signalR));
     private async void OnReconnectClicked(object sender, EventArgs e) => await ConnectAndLoadAsync();
     private async void OnRefreshRooms(object sender, EventArgs e) => await LoadRoomsAsync();
 

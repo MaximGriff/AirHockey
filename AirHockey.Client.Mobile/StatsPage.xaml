@@ -1,0 +1,57 @@
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="AirHockey.Client.Mobile.StatsPage"
+             BackgroundColor="#0D1117">
+
+    <Grid RowDefinitions="Auto, Auto, *, Auto, *" Padding="20" RowSpacing="10">
+        <Grid ColumnDefinitions="*, Auto">
+            <Label Text="СТАТИСТИКА И ТОП" FontSize="22" FontAttributes="Bold" TextColor="#00F5D4"/>
+            <Button Grid.Column="1" Text="Закрыть" Clicked="OnCloseClicked"
+                    BackgroundColor="#21262D" TextColor="White" CornerRadius="10"/>
+        </Grid>
+
+        <Label Grid.Row="1" Text="Лучшие игроки" FontSize="16" FontAttributes="Bold" TextColor="#8B949E"/>
+        <CollectionView Grid.Row="2" x:Name="LeaderboardCollection">
+            <CollectionView.ItemTemplate>
+                <DataTemplate>
+                    <Border Margin="0,4" Padding="12" StrokeShape="RoundRectangle 10" Stroke="#30363D" BackgroundColor="#161B22">
+                        <Grid ColumnDefinitions="*, Auto">
+                            <Label Text="{Binding Nickname}" TextColor="White" FontAttributes="Bold"/>
+                            <Label Grid.Column="1" Text="{Binding Wins, StringFormat='Побед: {0}'}" TextColor="#00F5D4"/>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <Label Grid.Row="3" Text="Последние матчи" FontSize="16" FontAttributes="Bold" TextColor="#8B949E"/>
+        <CollectionView Grid.Row="4" x:Name="MatchesCollection">
+            <CollectionView.ItemTemplate>
+                <DataTemplate>
+                    <Border Margin="0,4" Padding="12" StrokeShape="RoundRectangle 10" Stroke="#30363D" BackgroundColor="#161B22">
+                        <Grid ColumnDefinitions="*, Auto">
+                            <Label TextColor="White">
+                                <Label.FormattedText>
+                                    <FormattedString>
+                                        <Span Text="{Binding Player1Nickname}"/>
+                                        <Span Text=" vs "/>
+                                        <Span Text="{Binding Player2Nickname}"/>
+                                    </FormattedString>
+                                </Label.FormattedText>
+                            </Label>
+                            <Label Grid.Column="1" TextColor="#FF006E" FontAttributes="Bold">
+                                <Label.FormattedText>
+                                    <FormattedString>
+                                        <Span Text="{Binding Score1}"/>
+                                        <Span Text=" : "/>
+                                        <Span Text="{Binding Score2}"/>
+                                    </FormattedString>
+                                </Label.FormattedText>
+                            </Label>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentPage>
