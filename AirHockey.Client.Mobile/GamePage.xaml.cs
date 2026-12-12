@@ -52,6 +52,14 @@ public partial class GamePage : ContentPage
         var touch = e.Touches[0];
         var (targetX, targetY) = _drawable.ScreenToServer(touch.X, touch.Y);
 
+        if (_drawable.State != null)
+        {
+            var myPaddle = _drawable.MySide == 0 ? _drawable.State.LeftPaddle : _drawable.State.RightPaddle;
+            myPaddle.Position.X = targetX;
+            myPaddle.Position.Y = targetY;
+            GameCanvas.Invalidate();
+        }
+
         var now = DateTime.UtcNow;
         if ((now - _lastSendTime).TotalMilliseconds >= 33)
         {
@@ -59,6 +67,7 @@ public partial class GamePage : ContentPage
             await _signalR.SendInputAsync(targetX, targetY);
         }
     }
+
 
     private async void OnExitClicked(object sender, EventArgs e)
     {
