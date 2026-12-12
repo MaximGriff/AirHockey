@@ -100,7 +100,7 @@ public partial class MainPage : ContentPage
             if (room == null)
             {
                 _currentRoomId = null;
-                await DisplayAlert("Ошибка", "Комната недоступна", "ОК");
+                await DisplayAlertAsync("Ошибка", "Комната недоступна", "ОК");
             }
         }
     }

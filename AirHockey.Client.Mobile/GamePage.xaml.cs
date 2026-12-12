@@ -87,7 +87,7 @@ public partial class GamePage : ContentPage
             bool isWin = (_drawable.MySide == 0 && finalState.ScoreLeft > finalState.ScoreRight) ||
                          (_drawable.MySide == 1 && finalState.ScoreRight > finalState.ScoreLeft);
 
-            await DisplayAlert(isWin ? "ПОБЕДА!" : "ПОРАЖЕНИЕ",
+            await DisplayAlertAsync(isWin ? "ПОБЕДА!" : "ПОРАЖЕНИЕ",
                 $"Финальный счет: {finalState.ScoreLeft} : {finalState.ScoreRight}", "В лобби");
             await Navigation.PopModalAsync();
         });
