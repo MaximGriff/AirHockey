@@ -56,8 +56,18 @@ public partial class MainPage : ContentPage
 
     private async Task LoadRoomsAsync()
     {
-        RoomsCollection.ItemsSource = await _signalR.GetRoomsAsync();
-        RoomsRefreshView.IsRefreshing = false;
+        try
+        {
+            RoomsCollection.ItemsSource = await _signalR.GetRoomsAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusLabel.Text = $"Не удалось обновить комнаты: {ex.Message}";
+        }
+        finally
+        {
+            RoomsRefreshView.IsRefreshing = false;
+        }
     }
 
     private async void OnStatsClicked(object sender, EventArgs e) => await Navigation.PushModalAsync(new StatsPage(_signalR));
