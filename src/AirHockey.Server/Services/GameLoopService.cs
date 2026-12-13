@@ -1,6 +1,7 @@
 ﻿using AirHockey.Server.Hubs;
 using AirHockey.Shared.Game;
 using Microsoft.AspNetCore.SignalR;
+using System.Reflection.Metadata;
 using static AirHockey.Server.Services.RoomManager;
 
 namespace AirHockey.Server.Services;
@@ -131,6 +132,8 @@ public class GameLoopService : BackgroundService
 
             paddle.Position.X += Math.Clamp(dx, -GameConstants.PaddleSpeed * dt, GameConstants.PaddleSpeed * dt);
             paddle.Position.Y += Math.Clamp(dy, -GameConstants.PaddleSpeed * dt, GameConstants.PaddleSpeed * dt);
+
+            paddle.Velocity = new Vector2Dto(dx / dt, dy / dt); // dx, dy — на сколько сдвинули за кадр
         }
     }
 
@@ -157,6 +160,8 @@ public class GameLoopService : BackgroundService
 
         botPaddle.Position.X += Math.Clamp(dx, -speed * dt, speed * dt);
         botPaddle.Position.Y += Math.Clamp(dy, -speed * dt, speed * dt);
+
+        botPaddle.Velocity = new Vector2Dto(dx / dt, dy / dt); // dx, dy — на сколько сдвинули за кадр
     }
 
     private void MovePuck(GameState state, float dt)
@@ -256,32 +261,50 @@ public class GameLoopService : BackgroundService
         float distance = MathF.Sqrt(dx * dx + dy * dy);
         float minDist = GameConstants.PaddleRadius + GameConstants.PuckRadius;
 
-        if (distance < minDist && distance > 0.001f)
+        if (distance >= minDist || distance < 0.0001f)
+            return;
+
+        // Нормаль столкновения
+        float nx = dx / distance;
+        float ny = dy / distance;
+
+        // Выталкиваем шайбу из биты
+        float overlap = minDist - distance;
+        state.Puck.Position.X += nx * overlap;
+        state.Puck.Position.Y += ny * overlap;
+
+        // Относительная скорость (шайба - бита)
+        float relVelX = state.Puck.Velocity.X - paddle.Velocity.X;
+        float relVelY = state.Puck.Velocity.Y - paddle.Velocity.Y;
+
+        float velAlongNormal = relVelX * nx + relVelY * ny;
+
+        // Если шайба уже отдаляется — не обрабатываем
+        if (velAlongNormal > 0)
+            return;
+
+        // Коэффициент отскока
+        float restitution = GameConstants.PaddleRestitution; // лучше 0.85–1.05
+
+        // Импульс
+        float impulse = -(1f + restitution) * velAlongNormal;
+
+        // Применяем импульс к шайбе
+        state.Puck.Velocity.X += impulse * nx;
+        state.Puck.Velocity.Y += impulse * ny;
+
+        // Добавляем часть скорости биты (чтобы сильный удар разгонял шайбу)
+        float pushFactor = 0.6f; // можно подкрутить 0.4–0.9
+        state.Puck.Velocity.X += paddle.Velocity.X * pushFactor;
+        state.Puck.Velocity.Y += paddle.Velocity.Y * pushFactor;
+
+        // Ограничение максимальной скорости шайбы
+        float speed = MathF.Sqrt(state.Puck.Velocity.X * state.Puck.Velocity.X + state.Puck.Velocity.Y * state.Puck.Velocity.Y);
+        if (speed > GameConstants.PuckMaxSpeed)
         {
-            // Нормаль столкновения
-            float nx = dx / distance;
-            float ny = dy / distance;
-
-            // Выталкиваем шайбу из биты
-            float overlap = minDist - distance;
-            state.Puck.Position.X += nx * overlap;
-            state.Puck.Position.Y += ny * overlap;
-
-            // Относительная скорость
-            float relVelX = state.Puck.Velocity.X; // бита пока считается статичной для простоты
-            float relVelY = state.Puck.Velocity.Y;
-
-            float velAlongNormal = relVelX * nx + relVelY * ny;
-
-            // Если шайба уже отлетает — не обрабатываем
-            if (velAlongNormal > 0) return;
-
-            // Отскок
-            float restitution = GameConstants.PaddleRestitution;
-            float impulse = -(1f + restitution) * velAlongNormal;
-
-            state.Puck.Velocity.X += impulse * nx;
-            state.Puck.Velocity.Y += impulse * ny;
+            float scale = GameConstants.PuckMaxSpeed / speed;
+            state.Puck.Velocity.X *= scale;
+            state.Puck.Velocity.Y *= scale;
         }
     }
 
