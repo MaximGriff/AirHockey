@@ -32,6 +32,25 @@ public class GameHub : Hub
         return room;
     }
 
+    public async Task LeaveGame()
+    {
+        var room = _roomManager.GetRoomByConnection(Context.ConnectionId);
+        if (room is null) return;
+
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, room.Id);
+        _roomManager.LeaveRoom(Context.ConnectionId);
+
+        // Если в комнате оставался 2-й игрок — завершаем для него матч и удаляем комнату
+        var remaining = _roomManager.GetRoom(room.Id);
+        if (remaining is not null)
+        {
+            await Clients.Group(room.Id).SendAsync("OpponentLeft");
+            _roomManager.RemoveRoom(room.Id);
+        }
+
+        await Clients.All.SendAsync("RoomsListChanged");
+    }
+
     public async Task<RoomInfo?> JoinRoom(string roomId, string nickname)
     {
         var room = _roomManager.JoinRoom(roomId, Context.ConnectionId, nickname);

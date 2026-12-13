@@ -7,20 +7,23 @@ namespace AirHockey.Server.Services;
 
 public class GameLoopService : BackgroundService
 {
-    private readonly ILogger<GameLoopService> _logger;
     private readonly RoomManager _roomManager;
     private readonly IHubContext<GameHub> _hubContext;
-    private readonly IServiceProvider _serviceProvider;   // ← вот это нужно
+    private readonly ILogger<GameLoopService> _logger;
+    private readonly IServiceProvider _serviceProvider;
+    //private readonly MatchService _matchService;
 
     public GameLoopService(
-        ILogger<GameLoopService> logger,
         RoomManager roomManager,
         IHubContext<GameHub> hubContext,
+        ILogger<GameLoopService> logger,
+        //MatchService matchService,
         IServiceProvider serviceProvider)
     {
-        _logger = logger;
         _roomManager = roomManager;
         _hubContext = hubContext;
+        _logger = logger;
+        //_matchService = matchService;
         _serviceProvider = serviceProvider;
     }
 
@@ -36,11 +39,6 @@ public class GameLoopService : BackgroundService
 
                 foreach (var room in rooms)
                 {
-                    _logger.LogInformation("Обрабатываем комнату {RoomId}, IsStarted={IsStarted}, IsRunning={IsRunning}",
-        room.Id, room.IsStarted, room.GameState?.IsRunning);
-
-                    if (room.GameState is null || !room.GameState.IsRunning)
-                        continue;
                     if (room.GameState is null || !room.GameState.IsRunning)
                         continue;
 
@@ -68,29 +66,24 @@ public class GameLoopService : BackgroundService
                         state.IsRunning = false;
                         room.IsStarted = false;
 
-                        // Создаём scope и сохраняем матч
-                        try
-                        {
-                            using var scope = _serviceProvider.CreateScope();
-                            var matchService = scope.ServiceProvider.GetRequiredService<MatchService>();
-                            await matchService.SaveMatchAsync(room);
-                        }
-                        catch (Exception ex)
-                        {
-                            _logger.LogError(ex, "Failed to save match");
-                        }
+                        using var scope = _serviceProvider.CreateScope();
+                        var matchService = scope.ServiceProvider.GetRequiredService<MatchService>();
+                        await matchService.SaveMatchAsync(room);
 
                         await _hubContext.Clients.Group(room.Id)
                             .SendAsync("GameOver", state, stoppingToken);
-                    }
-                    else
-                    {
-                        // === ВОТ ЭТОГО НЕ ХВАТАЛО ===
-                        state.Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
-                        await _hubContext.Clients.Group(room.Id)
-                            .SendAsync("GameStateUpdate", state, stoppingToken);
+                        // Удаляем завершённую комнату, чтобы она не висела в списке
+                        _roomManager.RemoveRoom(room.Id);
                     }
+
+                    // Обновляем timestamp и рассылаем
+                    state.Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+                    _logger.LogInformation("Sending GameState to room {RoomId}. Puck X={X}", room.Id, state.Puck.Position.X);
+
+                    await _hubContext.Clients.Group(room.Id)
+                        .SendAsync("GameStateUpdate", state, stoppingToken);
                 }
             }
             catch (Exception ex)
@@ -119,11 +112,17 @@ public class GameLoopService : BackgroundService
             else
                 targetX = Math.Clamp(targetX, GameConstants.RightPaddleMinX, GameConstants.TableHalfWidth);
 
+            float prevX = paddle.Position.X;
+            float prevY = paddle.Position.Y;
+
             float dx = targetX - paddle.Position.X;
             float dy = targetY - paddle.Position.Y;
 
             paddle.Position.X += Math.Clamp(dx, -GameConstants.PaddleSpeed * dt, GameConstants.PaddleSpeed * dt);
             paddle.Position.Y += Math.Clamp(dy, -GameConstants.PaddleSpeed * dt, GameConstants.PaddleSpeed * dt);
+
+            paddle.Velocity.X = (paddle.Position.X - prevX) / dt;
+            paddle.Velocity.Y = (paddle.Position.Y - prevY) / dt;
         }
     }
 
@@ -136,26 +135,28 @@ public class GameLoopService : BackgroundService
         float speed = GameConstants.PaddleSpeed * GameConstants.BotSpeedMultiplier;
 
         float targetX = state.Puck.Position.X;
-        float targetY = state.Puck.Position.Y;
-
-        targetY = Math.Clamp(targetY, -GameConstants.TableHalfHeight, GameConstants.TableHalfHeight);
+        float targetY = Math.Clamp(state.Puck.Position.Y, -GameConstants.TableHalfHeight, GameConstants.TableHalfHeight);
 
         if (bot.Side == 0)
             targetX = Math.Clamp(targetX, -GameConstants.TableHalfWidth, GameConstants.LeftPaddleMaxX);
         else
             targetX = Math.Clamp(targetX, GameConstants.RightPaddleMinX, GameConstants.TableHalfWidth);
 
+        float prevX = botPaddle.Position.X;
+        float prevY = botPaddle.Position.Y;
+
         float dx = targetX - botPaddle.Position.X;
         float dy = targetY - botPaddle.Position.Y;
 
         botPaddle.Position.X += Math.Clamp(dx, -speed * dt, speed * dt);
         botPaddle.Position.Y += Math.Clamp(dy, -speed * dt, speed * dt);
+
+        botPaddle.Velocity.X = (botPaddle.Position.X - prevX) / dt;
+        botPaddle.Velocity.Y = (botPaddle.Position.Y - prevY) / dt;
     }
 
     private void MovePuck(GameState state, float dt)
     {
-        _logger.LogInformation("Puck Vel: ({VX:F2}, {VY:F2})", state.Puck.Velocity.X, state.Puck.Velocity.Y);
-
         // Применяем скорость
         state.Puck.Position.X += state.Puck.Velocity.X * dt;
         state.Puck.Position.Y += state.Puck.Velocity.Y * dt;
@@ -178,6 +179,7 @@ public class GameLoopService : BackgroundService
     {
         float hw = GameConstants.TableHalfWidth;
         float hh = GameConstants.TableHalfHeight;
+        float gh = GameConstants.GoalHalfHeight;
         float r = GameConstants.PuckRadius;
 
         // Верхняя и нижняя стены — обычный отскок
@@ -192,18 +194,35 @@ public class GameLoopService : BackgroundService
             state.Puck.Velocity.Y = -state.Puck.Velocity.Y * GameConstants.WallRestitution;
         }
 
-        // Левая и правая стороны — проверка голов
+        bool inGoalZone = MathF.Abs(state.Puck.Position.Y) <= gh;
+
         if (state.Puck.Position.X + r > hw)
         {
-            // Гол в правые ворота → очко левому игроку
-            state.ScoreLeft++;
-            ResetPuck(state, direction: -1);
+            if (inGoalZone)
+            {
+                state.ScoreLeft++;
+                ResetPuck(state, direction: -1);
+            }
+            else
+            {
+                // Отскок от лицевого борта рядом с воротами
+                state.Puck.Position.X = hw - r;
+                state.Puck.Velocity.X = -state.Puck.Velocity.X * GameConstants.WallRestitution;
+            }
         }
         else if (state.Puck.Position.X - r < -hw)
         {
-            // Гол в левые ворота → очко правому игроку
-            state.ScoreRight++;
-            ResetPuck(state, direction: 1);
+            if (inGoalZone)
+            {
+                state.ScoreRight++;
+                ResetPuck(state, direction: 1);
+            }
+            else
+            {
+                // Отскок от лицевого борта рядом с воротами
+                state.Puck.Position.X = -hw + r;
+                state.Puck.Velocity.X = -state.Puck.Velocity.X * GameConstants.WallRestitution;
+            }
         }
     }
 
@@ -228,33 +247,38 @@ public class GameLoopService : BackgroundService
         float distance = MathF.Sqrt(dx * dx + dy * dy);
         float minDist = GameConstants.PaddleRadius + GameConstants.PuckRadius;
 
-        if (distance < minDist && distance > 0.001f)
+        if (distance < minDist && distance > 0.0001f)
         {
-            // Нормаль столкновения
             float nx = dx / distance;
             float ny = dy / distance;
 
-            // Выталкиваем шайбу из биты
-            float overlap = minDist - distance;
+            // Выталкиваем шайбу чуть дальше границы касания (+0.02f), чтобы не залипала на следующем кадре
+            float overlap = (minDist - distance) + 0.02f;
             state.Puck.Position.X += nx * overlap;
             state.Puck.Position.Y += ny * overlap;
 
-            // Относительная скорость
-            float relVelX = state.Puck.Velocity.X; // бита пока считается статичной для простоты
-            float relVelY = state.Puck.Velocity.Y;
+            // Относительная скорость шайбы относительно движущейся биты
+            float relVelX = state.Puck.Velocity.X - paddle.Velocity.X;
+            float relVelY = state.Puck.Velocity.Y - paddle.Velocity.Y;
 
             float velAlongNormal = relVelX * nx + relVelY * ny;
 
-            // Если шайба уже отлетает — не обрабатываем
-            if (velAlongNormal > 0) return;
+            if (velAlongNormal < 0)
+            {
+                float restitution = GameConstants.PaddleRestitution;
+                float impulse = -(1f + restitution) * velAlongNormal;
 
-            // Отскок
-            float restitution = GameConstants.PaddleRestitution;
-            float impulse = -(1f + restitution) * velAlongNormal;
-
-            state.Puck.Velocity.X += impulse * nx;
-            state.Puck.Velocity.Y += impulse * ny;
+                state.Puck.Velocity.X += impulse * nx;
+                state.Puck.Velocity.Y += impulse * ny;
+            }
+            else
+            {
+                // Если бита догнала шайбу сзади — придаём минимальный толчок вперёд
+                state.Puck.Velocity.X += nx * 4f;
+                state.Puck.Velocity.Y += ny * 4f;
+            }
         }
     }
+
 
 }

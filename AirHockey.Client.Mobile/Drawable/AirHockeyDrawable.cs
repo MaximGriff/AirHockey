@@ -6,6 +6,7 @@ public class AirHockeyDrawable : IDrawable
 {
     public const float TableHalfWidth = 8.0f;
     public const float TableHalfHeight = 4.5f;
+    public const float GoalHalfHeight = 1.8f;
     public const float PaddleRadius = 0.55f;
     public const float PuckRadius = 0.35f;
     public const float LeftPaddleMaxX = -1.3f;
@@ -42,11 +43,15 @@ public class AirHockeyDrawable : IDrawable
         canvas.DrawLine(left, CenterY, left + boardW, CenterY);
         canvas.DrawCircle(CenterX, CenterY, 1.5f * Scale);
 
+        // Узкие ворота ровно по центру сверху и снизу
+        float goalHalfPx = GoalHalfHeight * Scale;
         canvas.StrokeColor = Color.FromArgb("#FF006E");
         canvas.StrokeSize = 6;
-        canvas.DrawLine(left + 12, top, left + boardW - 12, top);
+        canvas.DrawLine(CenterX - goalHalfPx, top, CenterX + goalHalfPx, top);
+
         canvas.StrokeColor = Color.FromArgb("#00BBF9");
-        canvas.DrawLine(left + 12, top + boardH, left + boardW - 12, top + boardH);
+        canvas.DrawLine(CenterX - goalHalfPx, top + boardH, CenterX + goalHalfPx, top + boardH);
+
 
         if (State is null) return;
 

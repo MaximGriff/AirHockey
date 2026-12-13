@@ -11,7 +11,15 @@ public class SignalRService
     private readonly UdpServerDiscoveryService _discovery = new();
     public string ServerUrl { get; private set; } = string.Empty;
 
+    public event Action? OnOpponentLeft;
 
+    public async Task LeaveGameAsync()
+    {
+        if (_hubConnection is { State: HubConnectionState.Connected })
+        {
+            await _hubConnection.SendAsync("LeaveGame");
+        }
+    }
 
     public async Task ConnectAsync(string? manualIp = null)
     {
@@ -52,6 +60,7 @@ public class SignalRService
         _hubConnection?.On<GameState>("GameStarted", state => OnGameStarted?.Invoke(state));
         _hubConnection?.On<GameState>("GameStateUpdate", state => OnGameStateUpdated?.Invoke(state));
         _hubConnection?.On<GameState>("GameOver", state => OnGameOver?.Invoke(state));
+        _hubConnection?.On("OpponentLeft", () => OnOpponentLeft?.Invoke());
     }
 
     public async Task SendInputAsync(float targetX, float targetY)
@@ -62,6 +71,8 @@ public class SignalRService
             await _hubConnection.SendAsync("SendInput", input);
         }
     }
+
+
 
     public async Task<List<RoomInfo>> GetRoomsAsync() =>
         _hubConnection is null ? new() : await _hubConnection.InvokeAsync<List<RoomInfo>>("GetRooms");

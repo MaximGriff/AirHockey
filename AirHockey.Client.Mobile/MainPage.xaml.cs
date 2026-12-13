@@ -58,7 +58,13 @@ public partial class MainPage : ContentPage
     {
         try
         {
-            RoomsCollection.ItemsSource = await _signalR.GetRoomsAsync();
+            var rooms = await _signalR.GetRoomsAsync();
+            // Не показываем создателю его собственную комнату, пока он ждёт соперника
+            if (!string.IsNullOrEmpty(_currentRoomId))
+            {
+                rooms = rooms.Where(r => r.Id != _currentRoomId).ToList();
+            }
+            RoomsCollection.ItemsSource = rooms;
         }
         catch (Exception ex)
         {
@@ -69,6 +75,7 @@ public partial class MainPage : ContentPage
             RoomsRefreshView.IsRefreshing = false;
         }
     }
+
 
     private async void OnStatsClicked(object sender, EventArgs e) => await Navigation.PushModalAsync(new StatsPage(_signalR));
     private async void OnReconnectClicked(object sender, EventArgs e) => await ConnectAndLoadAsync();
@@ -95,7 +102,7 @@ public partial class MainPage : ContentPage
         {
             _currentRoomId = room.Id;
             StatusLabel.Text = $"Ожидание соперника в комнате '{room.Name}'...";
-            await LoadRoomsAsync();
+            await LoadRoomsAsync(); // Сразу уберёт свою комнату из списка с кнопкой «Войти»
         }
     }
 

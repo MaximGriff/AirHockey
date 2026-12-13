@@ -168,7 +168,6 @@ public class RoomManager
                     Position = new Vector2Dto(6f, 0f),
                     Velocity = new Vector2Dto()
                 },
-                Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                 Puck = new PuckState
                 {
                     Position = new Vector2Dto(0f, 0f),
@@ -176,10 +175,9 @@ public class RoomManager
                     (Random.Shared.NextSingle() > 0.5f ? 1f : -1f) * 4.5f,  // стартовая скорость по X
                     (Random.Shared.NextSingle() - 0.5f) * 3f                 // небольшая скорость по Y
                 )
-                }
+                },
+                Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
             };
-
-            
         }
 
         public void SetInput(string connectionId, PlayerInput input)
@@ -198,6 +196,10 @@ public class RoomManager
         }
     }
 
+    public void RemoveRoom(string roomId)
+    {
+        _rooms.TryRemove(roomId, out _);
+    }
 
     public bool StartGame(string roomId, string connectionId)
     {
