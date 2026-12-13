@@ -108,6 +108,26 @@ public class GameHub : Hub
 
         return Task.CompletedTask;
     }
+
+    public async Task LeaveRoom()
+    {
+        var room = _roomManager.LeaveRoom(Context.ConnectionId);
+
+        if (room != null)
+        {
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, room.Id);
+
+            // Сообщаем остальным в комнате
+            await Clients.Group(room.Id).SendAsync("RoomUpdated", room.ToRoomInfo());
+
+            // Если комната пустая — можно удалить
+            if (room.Players.Count == 0)
+            {
+                _roomManager.RemoveRoom(room.Id);
+            }
+        }
+    }
+
     // Получить последние матчи
     public async Task<List<MatchEntity>> GetMatchHistory(int count = 20)
     {
@@ -124,6 +144,26 @@ public class GameHub : Hub
     public async Task<List<PlayerStatsEntity>> GetLeaderboard(int count = 10)
     {
         return await _matchService.GetLeaderboardAsync(count);
+    }
+
+    public async Task PauseGame()
+    {
+        var room = _roomManager.GetRoomByConnectionId(Context.ConnectionId);
+        if (room?.GameState != null)
+        {
+            room.GameState.IsRunning = false;
+            await Clients.Group(room.Id).SendAsync("GamePaused");
+        }
+    }
+
+    public async Task ResumeGame()
+    {
+        var room = _roomManager.GetRoomByConnectionId(Context.ConnectionId);
+        if (room?.GameState != null)
+        {
+            room.GameState.IsRunning = true;
+            await Clients.Group(room.Id).SendAsync("GameResumed");
+        }
     }
 
 }

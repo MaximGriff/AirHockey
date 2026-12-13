@@ -11,5 +11,7 @@ namespace AirHockey.Shared.Models
         public int PlayersCount { get; set; }
         public int MaxPlayers { get; set; } = 2;
         public bool IsStarted { get; set; }
+
+        public List<PlayerInfo> Players { get; set; } = new();
     }
 }

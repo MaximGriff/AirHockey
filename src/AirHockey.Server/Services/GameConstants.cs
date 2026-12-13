@@ -25,4 +25,6 @@ public static class GameConstants
     // Игра
     public const int ScoreToWin = 5;
     public const float DeltaTime = 0.033f;           // 30 тиков в секунду
+
+    public const float GoalHalfHeight = 1.8f;   // половина высоты ворот
 }

@@ -82,10 +82,17 @@ public class GameLoopService : BackgroundService
 
                         await _hubContext.Clients.Group(room.Id)
                             .SendAsync("GameOver", state, stoppingToken);
+
+                        // Удаляем комнату через 3 секунды
+                        _ = Task.Run(async () =>
+                        {
+                            await Task.Delay(3000);
+                            _roomManager.RemoveRoom(room.Id);
+                            _logger.LogInformation("Комната {RoomId} удалена после окончания игры", room.Id);
+                        });
                     }
                     else
                     {
-                        // === ВОТ ЭТОГО НЕ ХВАТАЛО ===
                         state.Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
                         await _hubContext.Clients.Group(room.Id)
@@ -179,8 +186,9 @@ public class GameLoopService : BackgroundService
         float hw = GameConstants.TableHalfWidth;
         float hh = GameConstants.TableHalfHeight;
         float r = GameConstants.PuckRadius;
+        float goalHalfH = GameConstants.GoalHalfHeight;
 
-        // Верхняя и нижняя стены — обычный отскок
+        // Верхняя и нижняя стены — всегда отскок
         if (state.Puck.Position.Y + r > hh)
         {
             state.Puck.Position.Y = hh - r;
@@ -192,18 +200,38 @@ public class GameLoopService : BackgroundService
             state.Puck.Velocity.Y = -state.Puck.Velocity.Y * GameConstants.WallRestitution;
         }
 
-        // Левая и правая стороны — проверка голов
+        // Правая сторона
         if (state.Puck.Position.X + r > hw)
         {
-            // Гол в правые ворота → очко левому игроку
-            state.ScoreLeft++;
-            ResetPuck(state, direction: -1);
+            // Попала ли шайба в ворота по высоте?
+            if (MathF.Abs(state.Puck.Position.Y) <= goalHalfH)
+            {
+                // Гол левому игроку
+                state.ScoreLeft++;
+                ResetPuck(state, direction: -1);
+            }
+            else
+            {
+                // Отскок от борта
+                state.Puck.Position.X = hw - r;
+                state.Puck.Velocity.X = -state.Puck.Velocity.X * GameConstants.WallRestitution;
+            }
         }
+        // Левая сторона
         else if (state.Puck.Position.X - r < -hw)
         {
-            // Гол в левые ворота → очко правому игроку
-            state.ScoreRight++;
-            ResetPuck(state, direction: 1);
+            if (MathF.Abs(state.Puck.Position.Y) <= goalHalfH)
+            {
+                // Гол правому игроку
+                state.ScoreRight++;
+                ResetPuck(state, direction: 1);
+            }
+            else
+            {
+                // Отскок от борта
+                state.Puck.Position.X = -hw + r;
+                state.Puck.Velocity.X = -state.Puck.Velocity.X * GameConstants.WallRestitution;
+            }
         }
     }
 

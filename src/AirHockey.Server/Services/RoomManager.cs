@@ -60,6 +60,11 @@ public class RoomManager
     //        .ToList();
     //}
 
+    public Room GetRoomByConnectionId(string connectionId)
+    {
+        return _rooms.Values.FirstOrDefault(r => r.Players.Any(p => p.ConnectionId == connectionId));
+    }
+
     public RoomInfo? JoinRoom(string roomId, string connectionId, string nickname)
     {
         if (!_rooms.TryGetValue(roomId, out var room))
@@ -84,20 +89,28 @@ public class RoomManager
         return room.ToRoomInfo();
     }
 
-    public bool LeaveRoom(string connectionId)
+    public Room LeaveRoom(string connectionId)
     {
-        var room = _rooms.Values.FirstOrDefault(r => r.Players.Any(p => p.ConnectionId == connectionId));
-        if (room is null) return false;
-
-        room.Players.RemoveAll(p => p.ConnectionId == connectionId);
-
-        // Если комната пустая — удаляем
-        if (room.Players.Count == 0 || room.Players.All(p => p.IsBot))
+        foreach (var room in _rooms.Values)
         {
-            _rooms.TryRemove(room.Id, out _);
+            var player = room.Players.FirstOrDefault(p => p.ConnectionId == connectionId);
+            if (player != null)
+            {
+                room.Players.Remove(player);
+                room.LastInputs.Remove(connectionId);
+
+                // Если игра шла — можно остановить
+                if (room.IsStarted && room.GameState != null)
+                {
+                    room.GameState.IsRunning = false;
+                    room.IsStarted = false;
+                }
+
+                return room;
+            }
         }
 
-        return true;
+        return null;
     }
 
 
@@ -122,6 +135,7 @@ public class RoomManager
         return room;
     }
 
+
     // Внутренний класс комнаты 
     public class Room
     {
@@ -143,7 +157,14 @@ public class RoomManager
             Mode = Mode,
             PlayersCount = Players.Count(p => !p.IsBot),
             MaxPlayers = 2,
-            IsStarted = IsStarted
+            IsStarted = IsStarted,
+            Players = Players.Select(p => new PlayerInfo
+            {
+                ConnectionId = p.ConnectionId,
+                Nickname = p.Nickname,
+                Side = p.Side,
+                IsBot = p.IsBot
+            }).ToList()
         };
 
         public void InitializeGameState()
@@ -198,6 +219,10 @@ public class RoomManager
         }
     }
 
+    public void RemoveRoom(string roomId)
+    {
+        _rooms.TryRemove(roomId, out _);
+    }
 
     public bool StartGame(string roomId, string connectionId)
     {
