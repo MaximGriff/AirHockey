@@ -77,7 +77,9 @@ public partial class MainPage : ContentPage
     }
 
 
-    private async void OnStatsClicked(object sender, EventArgs e) => await Navigation.PushModalAsync(new StatsPage(_signalR));
+    private async void OnStatsClicked(object sender, EventArgs e) =>
+    await Navigation.PushModalAsync(new StatsPage(_signalR, NicknameEntry.Text));
+
     private async void OnReconnectClicked(object sender, EventArgs e) => await ConnectAndLoadAsync();
     private async void OnRefreshRooms(object sender, EventArgs e) => await LoadRoomsAsync();
 
